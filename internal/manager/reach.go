@@ -96,6 +96,9 @@ func (m *Manager) CheckReach(ctx context.Context, id string) (ReachReport, error
 		return rep, nil
 	}
 	step("Server läuft", "ok", "Der Server ist gestartet.")
+	hosting := m.Hosting()
+	rented := hosting.Rented
+	hostNet := hostNetwork(sv, tpl)
 
 	qport, qtype := -1, ""
 	if tpl.Query != nil && tpl.Query.Port >= 0 && tpl.Query.Port < len(sv.Ports) {
@@ -125,6 +128,10 @@ func (m *Manager) CheckReach(ctx context.Context, id string) (ReachReport, error
 			pubIP = ip
 		},
 		func() {
+			if rented {
+				rErr = errors.New("Mietserver: kein Heimrouter")
+				return
+			}
 			m.rt.mu.Lock()
 			defer m.rt.mu.Unlock()
 			rc, rErr = m.routerClient(ctx)
@@ -162,6 +169,14 @@ func (m *Manager) CheckReach(ctx context.Context, id string) (ReachReport, error
 		routerTxt = " (Router: " + rName + ")"
 	}
 	switch {
+	case rented && pubErr == "":
+		d := fmt.Sprintf("%s (Mietserver: die Adresse liegt direkt am Rechner, kein Router davor)", pubIP)
+		if hosting.PublicIP != "" && hosting.PublicIP != pubIP {
+			d = fmt.Sprintf("Das Internet sieht %s, die Netzwerkkarte hat %s. Läuft der Rechner über ein VPN oder einen Proxy?", pubIP, hosting.PublicIP)
+			step("Eigene öffentliche IPv4", "warn", d)
+			break
+		}
+		step("Eigene öffentliche IPv4", "ok", d)
 	case wanIP != "" && reach.Private(wanIP):
 		step("Eigene öffentliche IPv4", "fail", fmt.Sprintf("Der Router hat nach außen nur die Adresse %s. Das heißt: Der Anschluss hat keine eigene öffentliche IPv4 (DS-Lite/CGNAT), oder vor dem Router hängt noch ein zweiter. Über IPv4 kommt dann niemand von außen rein. Abhilfe: beim Anbieter eine öffentliche IPv4 anfragen oder den vorderen Router als Modem betreiben.", wanIP))
 	case pubErr != "":
@@ -224,7 +239,18 @@ func (m *Manager) CheckReach(ctx context.Context, id string) (ReachReport, error
 	var jobs []func()
 	usedCheckHost, usedMcSrv := false, false
 	if len(sv.Ports) > RouterMaxPorts {
-		step("Port-Bereich", "warn", fmt.Sprintf("Der Server nutzt %d Ports (%s). Geprüft werden nur die ersten %d. Das Panel öffnet so viele Ports nicht automatisch: im Router eine Freigabe für den ganzen Bereich anlegen, auf einem gemieteten Server die Firewall öffnen.", len(sv.Ports), sv.Vars["ports"], RouterMaxPorts))
+		if rented {
+			step("Port-Bereich", "warn", fmt.Sprintf("Der Server nutzt %d Ports (%s). Geprüft werden nur die ersten %d. Den ganzen Bereich in der Firewall des Anbieters freigeben.", len(sv.Ports), sv.Vars["ports"], RouterMaxPorts))
+		} else {
+			step("Port-Bereich", "warn", fmt.Sprintf("Der Server nutzt %d Ports (%s). Geprüft werden nur die ersten %d. Das Panel öffnet so viele Ports nicht automatisch: im Router eine Freigabe für den ganzen Bereich anlegen.", len(sv.Ports), sv.Vars["ports"], RouterMaxPorts))
+		}
+	}
+	if rented && hosting.Firewall != "" {
+		if hostNet {
+			step("Firewall", "warn", fmt.Sprintf("%s ist aktiv, und dieser Server nutzt das Netzwerk des Rechners direkt. Seine Ports müssen dort freigegeben sein: %s", hosting.Firewall, FirewallCommands(hosting.Firewall, sv.Ports)))
+		} else {
+			step("Firewall", "ok", fmt.Sprintf("%s ist aktiv. Die Spielports gibt Docker selbst frei, daran vorbei; dort ist nichts nötig.", hosting.Firewall))
+		}
 	}
 	for _, p := range sv.Ports {
 		k := portKey{p.Host, strings.ToUpper(p.Proto)}
@@ -240,11 +266,28 @@ func (m *Manager) CheckReach(ctx context.Context, id string) (ReachReport, error
 			rp.Internal = true
 			rp.RouterText = "Bleibt absichtlich zu: Verwaltungszugang"
 			rp.OutsideText = "Nicht freigeben, sonst kann jeder versuchen, sich einzuloggen."
+			switch {
+			case rented && sv.AdminPublic:
+				rp.Router, rp.RouterText = "warn", "Von außen erreichbar (so eingestellt)"
+				rp.OutsideText = "Jeder im Internet kann sich hier anmelden wollen. Nur mit langem Passwort lassen."
+			case rented && hostNet:
+				rp.Router, rp.RouterText = "warn", "Server nutzt das Netzwerk des Rechners: nur die Firewall hält diesen Port zu"
+			case rented:
+				rp.RouterText = "Nur auf diesem Rechner erreichbar (Schutz auf Mietservern)"
+			}
 			rep.Ports = append(rep.Ports, rp)
 			continue
 		}
 		// router
-		if rErr != nil {
+		if rented {
+			rp.RouterText = "Kein Heimrouter: Docker gibt den Port auf dem Rechner frei"
+			if hostNet {
+				rp.RouterText = "Netzwerk des Rechners"
+				if hosting.Firewall != "" {
+					rp.RouterText = fmt.Sprintf("Netzwerk des Rechners: in %s freigeben", hosting.Firewall)
+				}
+			}
+		} else if rErr != nil {
 			rp.RouterText = "Router per UPnP nicht lesbar, bitte selbst in der Fritzbox nachsehen"
 		} else {
 			got := maps[k]
@@ -296,6 +339,9 @@ func (m *Manager) CheckReach(ctx context.Context, id string) (ReachReport, error
 					if r.Error != "" {
 						txt += " (" + r.Error + ")"
 					}
+					if rented {
+						txt += ". Prüfe die Firewall im Kundenmenü deines Anbieters (z. B. Hetzner, Netcup, OVH)."
+					}
 				}
 				mu.Lock()
 				rep.Ports[idx].Outside, rep.Ports[idx].OutsideText = st, txt
@@ -311,6 +357,9 @@ func (m *Manager) CheckReach(ctx context.Context, id string) (ReachReport, error
 					st, txt = "skip", err.Error()
 				} else if !on {
 					st, txt = "fail", "Von außen keine Antwort (mcsrvstat.us)"
+					if rented {
+						txt += ". Prüfe die Firewall im Kundenmenü deines Anbieters."
+					}
 				}
 				mu.Lock()
 				rep.Ports[idx].Outside, rep.Ports[idx].OutsideText = st, txt

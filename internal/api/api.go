@@ -347,6 +347,7 @@ func (a *API) update(w http.ResponseWriter, r *http.Request) {
 		Vars     map[string]string `json:"vars"`
 		Update   *bool             `json:"update_on_start"`
 		Ports    *string           `json:"ports"`
+		Admin    *bool             `json:"admin_public"`
 	}
 	if err := decode(r, &req); err != nil {
 		fail(w, 400, err)
@@ -417,8 +418,13 @@ func (a *API) update(w http.ResponseWriter, r *http.Request) {
 			Note(r, "Ports: "+spec)
 		}
 	}
+	if req.Admin != nil && *req.Admin != sv.AdminPublic {
+		sv.AdminPublic = *req.Admin
+		needRecreate = true
+		Note(r, map[bool]string{true: "Verwaltungsports von außen erreichbar", false: "Verwaltungsports nur lokal"}[sv.AdminPublic])
+	}
 	if err := a.Store.ModifyServer(id, func(cur *store.Server) error {
-		cur.Name, cur.MemoryMB, cur.UpdateOnRun, cur.Vars, cur.Ports = sv.Name, sv.MemoryMB, sv.UpdateOnRun, sv.Vars, sv.Ports
+		cur.Name, cur.MemoryMB, cur.UpdateOnRun, cur.Vars, cur.Ports, cur.AdminPublic = sv.Name, sv.MemoryMB, sv.UpdateOnRun, sv.Vars, sv.Ports, sv.AdminPublic
 		return nil
 	}); err != nil {
 		fail(w, 500, err)

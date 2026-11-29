@@ -127,6 +127,9 @@ func (m *Manager) SyncRouter(ctx context.Context) RouterState {
 	var enabled bool
 	var tracked []store.RouterMap
 	m.st.Read(func(d *store.Data) { enabled, tracked = d.Settings.UPnP, slices.Clone(d.Router) })
+	if m.Rented() {
+		enabled = false // no home router in front of a rented server; close what we opened
+	}
 
 	// what should be open
 	want := map[portKey]store.Server{}

@@ -16,6 +16,36 @@ func (a *API) routesRouter(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/router/check", a.need(auth.Admin, a.routerCheck))
 	mux.HandleFunc("PUT /api/servers/{id}/router", a.need(auth.Admin, a.serverRouterPut))
 	mux.HandleFunc("POST /api/servers/{id}/reach", a.need(auth.Operator, a.serverReach))
+	mux.HandleFunc("GET /api/hosting", a.need(auth.Viewer, a.hostingGet))
+	mux.HandleFunc("PUT /api/hosting", a.need(auth.Admin, a.hostingPut))
+}
+
+func (a *API) hostingGet(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, a.Mgr.Hosting())
+}
+
+// hostingPut sets where the panel runs: "" (detect), home or rented.
+func (a *API) hostingPut(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Mode string `json:"mode"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if in.Mode != "" && in.Mode != "home" && in.Mode != "rented" {
+		fail(w, 400, errors.New("Unbekannte Einstellung"))
+		return
+	}
+	if err := a.Store.Update(func(d *store.Data) error { d.Settings.Hosting = in.Mode; return nil }); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	Note(r, map[string]string{"": "automatisch", "home": "zu Hause", "rented": "Mietserver"}[in.Mode])
+	ctx, cancel := context.WithTimeout(r.Context(), 70*time.Second)
+	defer cancel()
+	a.Mgr.SyncRouter(ctx) // a rented server closes what UPnP had opened
+	writeJSON(w, 200, a.Mgr.Hosting())
 }
 
 // serverReach checks whether players can reach the server from the internet.

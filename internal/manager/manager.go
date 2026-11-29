@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -116,6 +117,8 @@ type Info struct {
 	Router       []RouterPort `json:"router,omitempty"`       // automatic port forwarding
 	Custom       bool         `json:"custom,omitempty"`       // own server: ports can be changed
 	ManualPorts  bool         `json:"manual_ports,omitempty"` // too many ports for UPnP
+	AdminPorts   bool         `json:"admin_ports,omitempty"`  // has RCON/web admin ports
+	AdminPublic  bool         `json:"admin_public,omitempty"` // … and they stay reachable from outside
 }
 
 func New(st *store.Store, dk *docker.Client, tpls *templates.Set, dataDir string) *Manager {
@@ -537,6 +540,7 @@ func (m *Manager) containerConfig(sv store.Server, tpl templates.Template) docke
 	if sv.CPUs > 0 {
 		cfg.HostConfig.NanoCPUs = int64(sv.CPUs * 1e9)
 	}
+	local := m.localPorts(sv, m.Rented())
 	if hostNetwork(sv, tpl) {
 		// many ports: Docker would start one helper process per port, so the
 		// server shares the machine's network instead (ports stay the same)
@@ -550,7 +554,14 @@ func (m *Manager) containerConfig(sv store.Server, tpl templates.Template) docke
 		}
 		key := fmt.Sprintf("%d/%s", p.Container, p.Proto)
 		cfg.ExposedPorts[key] = struct{}{}
-		cfg.HostConfig.PortBindings[key] = append(cfg.HostConfig.PortBindings[key], docker.PortBinding{HostPort: strconv.Itoa(p.Host)})
+		pb := docker.PortBinding{HostPort: strconv.Itoa(p.Host)}
+		if slices.Contains(local, portLabel(p.Host, p.Proto)) {
+			pb.HostIP = "127.0.0.1" // rented server: admin port only for the panel itself
+		}
+		cfg.HostConfig.PortBindings[key] = append(cfg.HostConfig.PortBindings[key], pb)
+	}
+	if len(local) > 0 && cfg.HostConfig.NetworkMode != "host" {
+		cfg.Labels["gamepanel.local"] = strings.Join(local, ",")
 	}
 	if tpl.Kind == "steam" {
 		appID := tpl.SteamAppID
@@ -767,6 +778,13 @@ func (m *Manager) outdated(ctx context.Context, sv store.Server) bool {
 	}
 	if labels["gamepanel.tpl"] != tplHash(tpl) {
 		return true // the template's container settings changed (e.g. Java flags)
+	}
+	want := ""
+	if !hostNetwork(sv, tpl) {
+		want = strings.Join(m.localPorts(sv, m.Rented()), ",")
+	}
+	if labels["gamepanel.local"] != want {
+		return true // admin ports must be bound differently (rented server or setting changed)
 	}
 	return tpl.Kind == "steam" && (img != SteamImageFor(tpl) || labels["gamepanel.script"] != runScriptHash)
 }
@@ -1102,7 +1120,8 @@ func (m *Manager) Run(ctx context.Context) {
 
 func (m *Manager) Info(sv store.Server) Info {
 	tpl, _ := m.tpls.Get(sv.Template)
-	in := Info{Players: -1, Server: sv, TemplateName: tpl.Name, Category: tpl.Category, Console: tpl.Console, Notes: tpl.Notes, DataDir: m.ServerDir(sv.ID), Router: m.routerPorts(sv.ID), Custom: tpl.Custom, ManualPorts: len(sv.Ports) > RouterMaxPorts}
+	in := Info{Players: -1, Server: sv, TemplateName: tpl.Name, Category: tpl.Category, Console: tpl.Console, Notes: tpl.Notes, DataDir: m.ServerDir(sv.ID), Router: m.routerPorts(sv.ID), Custom: tpl.Custom, ManualPorts: len(sv.Ports) > RouterMaxPorts,
+		AdminPorts: slices.ContainsFunc(sv.Ports, func(p store.PortMap) bool { return privatePort(p.Name) }), AdminPublic: sv.AdminPublic}
 	if a, _, h := m.joinFor(sv, tpl, "x"); a != "" {
 		in.JoinPort, _ = strconv.Atoi(a[strings.LastIndex(a, ":")+1:])
 		in.JoinHint = h

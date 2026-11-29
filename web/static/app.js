@@ -114,11 +114,19 @@
     if (!n) return { text: '' };
     const ufw = rules.map(r => `ufw allow ${r.lo}${r.hi > r.lo ? ':' + r.hi : ''}/${r.pr}`).join(' && ');
     const fwd = rules.map(r => `firewall-cmd --permanent --add-port=${r.lo}${r.hi > r.lo ? '-' + r.hi : ''}/${r.pr}`).join(' && ') + ' && firewall-cmd --reload';
+    const h = S.hosting || {}, hostNet = n >= 64;
     let t = en ? `${n} port${n === 1 ? '' : 's'}.` : `${n} Port${n === 1 ? '' : 's'}.`;
     if (n > 1000) return { text: t + (en ? ' At most 1000 ports per server.' : ' Höchstens 1000 Ports pro Server.') };
-    if (n > 20) t += en ? ' The panel does not open that many in the router automatically: add one forwarding for the whole range there.' : ' So viele öffnet das Panel nicht automatisch im Router: dort eine Freigabe für den ganzen Bereich anlegen.';
-    if (n >= 64) t += en ? ' The server uses the machine’s network directly (faster than single forwardings).' : ' Der Server nutzt das Netzwerk des Rechners direkt (schneller als einzelne Weiterleitungen).';
-    return { text: t + (en ? ' On a rented server with a firewall, open these ports (ufw or firewalld):' : ' Auf einem gemieteten Server mit Firewall diese Ports öffnen (ufw oder firewalld):'), cmds: ufw + '\n' + fwd };
+    if (hostNet) t += en ? ' The server uses the machine’s network directly (faster than single forwardings).' : ' Der Server nutzt das Netzwerk des Rechners direkt (schneller als einzelne Weiterleitungen).';
+    if (!h.rented) {
+      if (n > 20) t += en ? ' The panel does not open that many in the router automatically: add one forwarding for the whole range there.' : ' So viele öffnet das Panel nicht automatisch im Router: dort eine Freigabe für den ganzen Bereich anlegen.';
+      return { text: t };
+    }
+    t += en ? ' If your provider has a firewall in its customer menu, open these ports there.' : ' Hat dein Anbieter eine Firewall im Kundenmenü, dort diese Ports freigeben.';
+    if (!hostNet) return { text: t + (en ? ' Docker opens them on the machine itself, past ufw/firewalld; nothing to do there.' : ' Auf dem Rechner gibt Docker sie selbst frei, auch an ufw/firewalld vorbei; dort ist nichts nötig.') };
+    if (h.firewall === 'ufw') return { text: t + (en ? ' ufw is active, open them there too:' : ' ufw ist aktiv, dort zusätzlich freigeben:'), cmds: ufw };
+    if (h.firewall === 'firewalld') return { text: t + (en ? ' firewalld is active, open them there too:' : ' firewalld ist aktiv, dort zusätzlich freigeben:'), cmds: fwd };
+    return { text: t + (en ? ' If you turn on ufw or firewalld later, open them there:' : ' Schaltest du später ufw oder firewalld ein, dort freigeben:'), cmds: ufw + '\n' + fwd };
   }
   document.addEventListener('input', e => {
     if (e.target.matches && e.target.matches('[data-var="ports"]')) {
@@ -462,8 +470,8 @@
     // settings that wait for the first start reload once the status moves on
     if (MG.tab === 'settings' && GS.data && GS.status !== s.status && GS.data.files.some(f => !f.editable) && !document.activeElement.closest('#stForm')) loadSettings();
     set($('#svInfo'), `<h2>Details</h2><dl class="kv one">
-        <div class="stack"><dt>Adresse für Spieler</dt><dd>${port ? esc(addr()) + ':' + port : '–'}${s.join_hint ? `<span class="small muted join-hint">${esc(s.join_hint)}</span>` : ''}${S.lanIP && port && S.lanIP !== addr() ? `<span class="small muted join-hint">Aus dem Heimnetz: ${esc(S.lanIP)}:${port}</span>` : ''}</dd></div>
-        <div><dt>Ports</dt><dd>${esc(portList(s)) || '–'}${s.manual_ports ? '<span class="small muted join-hint">Zu viele für die automatische Freigabe: im Router bzw. in der Firewall von Hand öffnen.</span>' : ''}${s.custom && can('operator') ? ' <button type="button" class="linkbtn small" data-edit-ports>ändern</button>' : ''}</dd></div>
+        <div class="stack"><dt>Adresse für Spieler</dt><dd>${port ? esc(addr()) + ':' + port : '–'}${s.join_hint ? `<span class="small muted join-hint">${esc(s.join_hint)}</span>` : ''}${S.lanIP && port && S.lanIP !== addr() && !(S.hosting && S.hosting.rented) ? `<span class="small muted join-hint">Aus dem Heimnetz: ${esc(S.lanIP)}:${port}</span>` : ''}</dd></div>
+        <div><dt>Ports</dt><dd>${esc(portList(s)) || '–'}${s.manual_ports && !(S.hosting && S.hosting.rented) ? '<span class="small muted join-hint">Zu viele für die automatische Freigabe: im Router von Hand öffnen.</span>' : ''}${s.admin_ports && s.admin_public && S.hosting && S.hosting.rented ? '<span class="small bad-txt join-hint">Verwaltungsports sind von außen erreichbar.</span>' : ''}${s.custom && can('operator') ? ' <button type="button" class="linkbtn small" data-edit-ports>ändern</button>' : ''}</dd></div>
         <div><dt>Arbeitsspeicher</dt><dd>${s.status === 'running' ? gb(s.mem_mb) + ' von ' : ''}${gb(s.memory_mb)} GB</dd></div>
         <div><dt>CPU</dt><dd>${s.status === 'running' ? Math.round(s.cpu) + ' %' + (s.cpu_limit ? `<br><span class="small muted">${esc(cpuTip(s))}</span>` : '') : '–'}</dd></div>
         <div><dt>Spieler</dt><dd>${hasPl(s) ? s.players + ' von ' + s.max_players : '–'}</dd></div>
@@ -885,7 +893,7 @@
 
   /* ---------------- Einrichtungsassistent ---------------- */
   const WZ = { step: 0, info: null, tls: '' };
-  const wzSteps = () => $$('#wzForm .wz-step').filter(st => !(st.hasAttribute('data-https') && WZ.info && !WZ.info.https_available));
+  const wzSteps = () => $$('#wzForm .wz-step').filter(st => !(st.hasAttribute('data-https') && WZ.info && !WZ.info.https_available) && !(st.dataset.t === 'Router' && S.hosting && S.hosting.rented));
   async function checkWizard() {
     let d; try { d = await api('GET', '/api/wizard'); } catch (e) { return; }
     if (!d.done && !d.servers) openWizard(d);
@@ -902,7 +910,7 @@
     $('#wzDomain').value = host && !isIP ? host : '';
     const pick = !host ? 'ip' : host === d.lan_ip ? 'lan' : isIP ? 'ip' : 'domain';
     $$('[name=wzAddr]').forEach(r => { r.checked = r.value === pick; });
-    $('#wzUpnp').checked = d.upnp || !d.done;
+    $('#wzUpnp').checked = (d.upnp || !d.done) && !(S.hosting && S.hosting.rented);
     WZ.tls = d.https || '';
     $$('[name=wzTls]').forEach(r => { r.checked = r.value === WZ.tls; });
     $('#wzIP').textContent = 'wird ermittelt …';
@@ -1798,6 +1806,7 @@ rest_command:
       $('#eVars').hidden = false;
     } else $('#eVars').hidden = true;
     withPortHint($('#eVars'), t);
+    $('#eAdminWrap').hidden = !(S.hosting && S.hosting.rented && s.admin_ports); $('#eAdmin').checked = !!s.admin_public;
     $('#eUpdWrap').hidden = !t || t.kind !== 'steam'; $('#eUpd').checked = !!s.update_on_start;
     showErr($('#eErr'));
     $('#dlgEdit').showModal();
@@ -1807,6 +1816,7 @@ rest_command:
     const s = byId(editId); if (!s) return;
     const body = { name: $('#eName').value, memory_mb: +$('#eMem').value, vars: collectVars($('#eVars'), true) };
     if (!$('#eUpdWrap').hidden) body.update_on_start = $('#eUpd').checked;
+    if (!$('#eAdminWrap').hidden) body.admin_public = $('#eAdmin').checked;
     const t = S.tplById[s.template];
     if (t && t.custom && body.vars.ports != null) { body.ports = body.vars.ports; delete body.vars.ports; }
     try { await api('PATCH', '/api/servers/' + editId, body); $('#dlgEdit').close(); toast('Gespeichert. Der Container wird neu angelegt.', 'ok'); await loadServers(); }
@@ -2595,8 +2605,27 @@ rest_command:
     catch (err) { showErr($('#rtErr'), err.message); }
     finally { b.disabled = false; b.textContent = 'Jetzt prüfen'; }
   }
+  function renderHosting() {
+    const h = S.hosting; if (!h || !$('#hostMode')) return;
+    const en = window.I18N && I18N.lang === 'en', fw = h.firewall;
+    $('#hostMode').value = h.mode || '';
+    $('#hostMode').options[0].textContent = en ? 'Detect automatically (detected: ' + (h.detected === 'rented' ? 'rented server' : 'at home') + ')' : 'Automatisch erkennen (erkannt: ' + (h.detected === 'rented' ? 'Mietserver' : 'zu Hause') + ')';
+    $('#hostInfo').textContent = h.public_ip ? (en ? 'Public IP on the network card: ' : 'Öffentliche IP an der Netzwerkkarte: ') + h.public_ip
+      : en ? 'No public IP on the network card, the machine is behind a router.' : 'Keine öffentliche IP an der Netzwerkkarte, der Rechner steht hinter einem Router.';
+    $('#hostRented').hidden = !h.rented; $('#hostHome').hidden = h.rented;
+    $('#hostFw').textContent = fw
+      ? (en ? `${fw} is active. Docker opens game ports past ${fw}, nothing is needed there. Exception: servers with 64 or more ports use the machine’s network directly; open their ports in ${fw} (the panel shows the commands).`
+        : `${fw} ist aktiv. Docker gibt Spielports an ${fw} vorbei frei, dort ist für sie nichts nötig. Ausnahme: Server mit 64 und mehr Ports nutzen das Netzwerk des Rechners direkt, deren Ports musst du in ${fw} freigeben (das Panel zeigt die Befehle).`)
+      : en ? 'No firewall (ufw/firewalld) is active on the machine.' : 'Auf dem Rechner ist keine Firewall (ufw/firewalld) aktiv.';
+  }
+  $('#hostMode').addEventListener('change', async e => {
+    e.target.disabled = true;
+    try { S.hosting = await api('PUT', '/api/hosting', { mode: e.target.value }); if (S.hosting.rented) S.routerOn = false; renderHosting(); loadRouter(); toast('Gespeichert. Server übernehmen das beim nächsten Start.', 'ok'); }
+    catch (err) { toast(err.message, 'bad'); }
+    finally { e.target.disabled = false; }
+  });
   function renderRouter(r) {
-    S.routerOn = r.enabled;
+    S.routerOn = r.enabled && !(S.hosting && S.hosting.rented);
     $('#rtOn').checked = r.enabled;
     const when = r.checked && !String(r.checked).startsWith('0001') ? ' · geprüft ' + fmtWhen(r.checked) : '';
     let txt = '';
@@ -4465,7 +4494,8 @@ rest_command:
     const vis = fn => () => { if (!document.hidden) fn(); };
     timers.push(setInterval(vis(loadServers), 2500), setInterval(vis(loadHost), 2000), setInterval(vis(loadState), 30000));
     route();
-    if (can('admin')) { checkWizard(); pollTest(); api('GET', '/api/router').then(r => { S.routerOn = r.enabled; }).catch(() => {}); api('GET', '/api/nodes').then(l => { S.nodes = l; S.nodesAt = Date.now(); renderFleet(); }).catch(() => {}); }
+    const hostingP = api('GET', '/api/hosting').then(h => { S.hosting = h; if (h.rented) S.routerOn = false; renderHosting(); }).catch(() => {});
+    if (can('admin')) { hostingP.then(checkWizard); pollTest(); api('GET', '/api/router').then(r => { S.routerOn = r.enabled && !(S.hosting && S.hosting.rented); }).catch(() => {}); api('GET', '/api/nodes').then(l => { S.nodes = l; S.nodesAt = Date.now(); renderFleet(); }).catch(() => {}); }
   }
   async function boot() {
     let st;

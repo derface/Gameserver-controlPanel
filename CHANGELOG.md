@@ -2,6 +2,14 @@
 
 Alle Versionen von Bytewise Panel, neueste zuerst. Ausführlich beschrieben sind die Funktionen im [Handbuch](docs/handbuch.md).
 
+## v1.7.0 – 2026-11-29
+
+- **Mietserver-Modus**: Das Panel erkennt, ob es zu Hause hinter einem Router läuft oder auf einem gemieteten Server mit öffentlicher IP (umschaltbar unter Einstellungen → Router & Ports). / Rented-server mode.
+- **Sicherheit auf Mietservern**: Verwaltungsports (RCON, Telnet, Web-Admin) sind dort nur noch auf dem Rechner selbst erreichbar. Pro Server lässt sich das unter Bearbeiten wieder freischalten. Betroffene Server werden beim nächsten Start einmal neu angelegt. / Admin ports bound to localhost on rented servers.
+- Auf Mietservern keine UPnP-Versuche und keine Fritzbox-Texte mehr: Die Erreichbarkeitsprüfung verweist auf die Firewall im Kundenmenü des Anbieters, erkennt ufw/firewalld und sagt ehrlich, dass Docker-Ports an ufw vorbeigehen. Firewall-Befehle zeigt das Panel nur, wo sie wirklich nötig sind (Server mit 64+ Ports im Host-Netzwerk).
+- Einrichtungsassistent überspringt auf Mietservern den Router-Schritt.
+- Zu Hause ändert sich nichts.
+
 ## v1.6.0 – 2026-11-29
 
 - **Ports eigener Server nachträglich ändern**: Bei „Eigenes Steam-Spiel“ unter Server → Bearbeiten (oder „ändern“ neben den Ports in den Details). Das Panel prüft, ob die Ports frei sind, und legt den Container beim Speichern mit den neuen Ports neu an; Spielstände bleiben. / Change the ports of custom servers.

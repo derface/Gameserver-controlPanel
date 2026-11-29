@@ -77,6 +77,7 @@ type Server struct {
 	Invite      *Invite           `json:"invite,omitempty"`
 	Seasons     *SeasonState      `json:"seasons,omitempty"`
 	Macros      []Macro           `json:"macros,omitempty"`
+	AdminPublic bool              `json:"admin_public,omitempty"` // rented server: keep RCON/web admin reachable from outside
 }
 
 // Macro is a saved sequence of console commands. A line "warte 10" (or
@@ -151,7 +152,8 @@ type Settings struct {
 	SteamUser    string        `json:"steam_user,omitempty"`  // logged-in Steam account (the login itself is cached by SteamCMD)
 	Remote       remote.Config `json:"remote_backup"`
 	TLS          TLSConfig     `json:"tls"`
-	UPnP         bool          `json:"upnp"` // open game ports in the router automatically
+	UPnP         bool          `json:"upnp"`              // open game ports in the router automatically
+	Hosting      string        `json:"hosting,omitempty"` // "" = detect, "home" (behind a router), "rented" (public IP)
 	// AIAutoDiagnose lets the AI look at a server by itself after a crash,
 	// a hang or sustained full RAM/CPU.
 	AIAutoDiagnose bool `json:"ai_auto_diagnose"`

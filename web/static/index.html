@@ -967,6 +967,23 @@
 
         <div class="set-block admin-only" data-sec="router" id="rtBlock">
           <h2>Router &amp; Ports</h2>
+          <label class="field" style="max-width:420px">Wo läuft das Panel?
+            <select id="hostMode">
+              <option value="" data-noi18n>Automatisch erkennen</option>
+              <option value="home">Zu Hause hinter einem Router</option>
+              <option value="rented">Gemieteter Server (öffentliche IP am Rechner)</option>
+            </select>
+          </label>
+          <p class="small muted" id="hostInfo" data-noi18n></p>
+          <div id="hostRented" class="note" hidden>
+            <p><b>Mietserver:</b> Es gibt keinen Router, der Ports öffnen müsste. Die Ports der Spieleserver gibt Docker direkt auf dem Rechner frei.</p>
+            <ul class="small">
+              <li>Viele Anbieter haben eine eigene Firewall im Kundenmenü (z. B. Hetzner Cloud Firewall, Netcup, OVH). Ist sie an, dort die Spielports freigeben.</li>
+              <li id="hostFw" data-noi18n></li>
+              <li>Verwaltungsports (RCON, Telnet, Web-Admin) sind nur auf diesem Rechner erreichbar. Wer sie von außen braucht, schaltet das beim Server unter Bearbeiten frei.</li>
+            </ul>
+          </div>
+          <div id="hostHome">
           <p class="muted small">Das Panel öffnet die Ports eines Servers automatisch in deinem Router, solange er läuft, und schließt sie wieder, wenn du ihn stoppst oder löschst. Freigaben, die du von Hand angelegt hast, fasst es nie an. Einzelne Server nimmst du auf ihrer Seite im Menü „⋯“ aus.</p>
           <label class="check"><input type="checkbox" id="rtOn"> Ports automatisch im Router freigeben (UPnP)</label>
           <p id="rtStatus" class="small"></p>
@@ -986,6 +1003,7 @@
             </ol>
           </details>
           <div class="dlg-actions"><button type="button" class="btn-line" id="rtCheck">Jetzt prüfen</button></div>
+          </div>
         </div>
         <p class="muted small" id="verLine"></p>
       </div>
@@ -1061,6 +1079,7 @@
     <div id="eVars" class="vars" hidden></div>
     <p class="note">Spieleinstellungen wie Servername, Passwort oder Schwierigkeit findest du unter <button type="button" class="linkbtn" id="eToSettings">Server verwalten → Einstellungen</button>.</p>
     <label class="check" id="eUpdWrap"><input type="checkbox" id="eUpd"> Bei jedem Start per SteamCMD aktualisieren</label>
+    <label class="check" id="eAdminWrap" hidden><input type="checkbox" id="eAdmin"> Verwaltungsports (RCON, Web-Admin) von außen erreichbar <span class="muted small">Auf Mietservern sonst nur auf diesem Rechner. Nur mit langem Passwort einschalten.</span></label>
     <p class="note">Beim Speichern wird der Container mit den neuen Werten neu angelegt. Spielstände bleiben erhalten.</p>
     <p class="err" id="eErr" role="alert" hidden></p>
     <div class="dlg-actions"><button type="button" class="btn-line" data-close>Abbrechen</button><button type="submit" class="btn-accent">Speichern</button></div>

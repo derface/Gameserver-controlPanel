@@ -80,5 +80,22 @@
   "Port %s ist auf diesem Rechner schon von einem anderen Programm belegt": "Port %s is already used by another program on this machine",
   "Port-Bereich": "Port range",
   "Der Server nutzt %d Ports (%s). Geprüft werden nur die ersten %d. Das Panel öffnet so viele Ports nicht automatisch: im Router eine Freigabe für den ganzen Bereich anlegen, auf einem gemieteten Server die Firewall öffnen.": "The server uses %d ports (%s). Only the first %d are checked. The panel does not open that many ports automatically: add one forwarding for the whole range in the router, or open the firewall on a rented server.",
-  "Mindestens einer der Ports ist schon belegt (anderer Server oder anderes Programm). Bitte andere Ports eintragen": "At least one of the ports is already in use (another server or program). Please enter other ports"
+  "Mindestens einer der Ports ist schon belegt (anderer Server oder anderes Programm). Bitte andere Ports eintragen": "At least one of the ports is already in use (another server or program). Please enter other ports",
+  "Mietserver: kein Heimrouter": "Rented server: no home router",
+  "Das Internet sieht %s, die Netzwerkkarte hat %s. Läuft der Rechner über ein VPN oder einen Proxy?": "The internet sees %s, the network card has %s. Does the machine run through a VPN or proxy?",
+  "Der Server nutzt %d Ports (%s). Geprüft werden nur die ersten %d. Den ganzen Bereich in der Firewall des Anbieters freigeben.": "The server uses %d ports (%s). Only the first %d are checked. Open the whole range in the provider's firewall.",
+  "Der Server nutzt %d Ports (%s). Geprüft werden nur die ersten %d. Das Panel öffnet so viele Ports nicht automatisch: im Router eine Freigabe für den ganzen Bereich anlegen.": "The server uses %d ports (%s). Only the first %d are checked. The panel does not open that many ports automatically: add one forwarding for the whole range in the router.",
+  "Von außen erreichbar (so eingestellt)": "Reachable from outside (as set)",
+  "Jeder im Internet kann sich hier anmelden wollen. Nur mit langem Passwort lassen.": "Anyone on the internet can try to log in here. Only keep it with a long password.",
+  "Server nutzt das Netzwerk des Rechners: nur die Firewall hält diesen Port zu": "Server uses the machine's network: only the firewall keeps this port closed",
+  "Nur auf diesem Rechner erreichbar (Schutz auf Mietservern)": "Only reachable on this machine (protection on rented servers)",
+  "Kein Heimrouter: Docker gibt den Port auf dem Rechner frei": "No home router: Docker opens the port on the machine",
+  "Netzwerk des Rechners": "Machine's network",
+  ". Prüfe die Firewall im Kundenmenü deines Anbieters (z. B. Hetzner, Netcup, OVH).": ". Check the firewall in your provider's customer menu (e.g. Hetzner, Netcup, OVH).",
+  ". Prüfe die Firewall im Kundenmenü deines Anbieters.": ". Check the firewall in your provider's customer menu.",
+  "Unbekannte Einstellung": "Unknown setting",
+  "%s ist aktiv, und dieser Server nutzt das Netzwerk des Rechners direkt. Seine Ports müssen dort freigegeben sein: %s": "%s is active, and this server uses the machine's network directly. Its ports must be open there: %s",
+  "%s ist aktiv. Die Spielports gibt Docker selbst frei, daran vorbei; dort ist nichts nötig.": "%s is active. Docker opens the game ports itself, bypassing it; nothing is needed there.",
+  "%s (Mietserver: die Adresse liegt direkt am Rechner, kein Router davor)": "%s (rented server: the address is on the machine itself, no router in front)",
+  "Netzwerk des Rechners: in %s freigeben": "Machine's network: open in %s"
 }

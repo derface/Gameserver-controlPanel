@@ -222,6 +222,24 @@ func TestCheckReach(t *testing.T) {
 	if p := port(rep, 15636, "TCP"); p.Outside != "skip" {
 		t.Fatalf("bei CGNAT trotzdem von außen geprüft: %+v", p)
 	}
+
+	// rented server: no router, RCON only local, provider firewall hint
+	setHost(t, "203.0.113.7", "ufw")
+	out.tcp[15636] = "closed"
+	rep, _ = m.CheckReach(ctx, "ens")
+	if p := port(rep, 15636, "TCP"); !strings.Contains(p.RouterText, "Kein Heimrouter") || !strings.Contains(p.OutsideText, "Kundenmenü") {
+		t.Fatalf("Mietserver TCP: %+v", p)
+	}
+	if p := port(rep, 25575, "TCP"); !strings.Contains(p.RouterText, "Nur auf diesem Rechner") {
+		t.Fatalf("Mietserver RCON: %+v", p)
+	}
+	fw := false
+	for _, s := range rep.Steps {
+		fw = fw || (s.Title == "Firewall" && strings.Contains(s.Detail, "ufw ist aktiv"))
+	}
+	if !fw {
+		t.Fatalf("Firewall-Schritt fehlt: %+v", rep.Steps)
+	}
 }
 
 func TestPrivatePort(t *testing.T) {

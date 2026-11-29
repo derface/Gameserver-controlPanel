@@ -268,5 +268,17 @@
   "Antwort der KI anzeigen": "Show the AI's answer",
   "Zu viele für die automatische Freigabe: im Router bzw. in der Firewall von Hand öffnen.": "Too many for automatic forwarding: open them by hand in the router or firewall.",
   "Kommagetrennt, Bereiche mit Bindestrich, z. B. 27015/udp, 27015/tcp, 2015-2200/udp. Lässt sich später unter Bearbeiten ändern.": "Comma-separated, ranges with a hyphen, e.g. 27015/udp, 27015/tcp, 2015-2200/udp. Can be changed later under Edit.",
-  "ändern": "change"
+  "ändern": "change",
+  "Wo läuft das Panel?": "Where does the panel run?",
+  "Zu Hause hinter einem Router": "At home behind a router",
+  "Gemieteter Server (öffentliche IP am Rechner)": "Rented server (public IP on the machine)",
+  "Mietserver:": "Rented server:",
+  "Es gibt keinen Router, der Ports öffnen müsste. Die Ports der Spieleserver gibt Docker direkt auf dem Rechner frei.": "There is no router that needs to open ports. Docker opens the game servers' ports directly on the machine.",
+  "Viele Anbieter haben eine eigene Firewall im Kundenmenü (z. B. Hetzner Cloud Firewall, Netcup, OVH). Ist sie an, dort die Spielports freigeben.": "Many providers have their own firewall in the customer menu (e.g. Hetzner Cloud Firewall, Netcup, OVH). If it is on, open the game ports there.",
+  "Verwaltungsports (RCON, Telnet, Web-Admin) sind nur auf diesem Rechner erreichbar. Wer sie von außen braucht, schaltet das beim Server unter Bearbeiten frei.": "Admin ports (RCON, Telnet, web admin) are only reachable on this machine. If you need them from outside, allow it for the server under Edit.",
+  "Verwaltungsports (RCON, Web-Admin) von außen erreichbar": "Admin ports (RCON, web admin) reachable from outside",
+  "Auf Mietservern sonst nur auf diesem Rechner. Nur mit langem Passwort einschalten.": "On rented servers otherwise only on this machine. Only turn on with a long password.",
+  "Gespeichert. Server übernehmen das beim nächsten Start.": "Saved. Servers pick this up at their next start.",
+  "Verwaltungsports sind von außen erreichbar.": "Admin ports are reachable from outside.",
+  "Zu viele für die automatische Freigabe: im Router von Hand öffnen.": "Too many for automatic forwarding: open them by hand in the router."
 }
