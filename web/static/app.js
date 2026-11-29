@@ -89,7 +89,53 @@
   const RANK = { viewer: 1, operator: 2, admin: 3 };
   const can = role => (RANK[S.role] || 0) >= RANK[role];
   const ROLE = { admin: 'Admin', operator: 'Betreiber', viewer: 'Zuschauer' };
-  const portList = s => (s.ports || []).map(p => p.host + '/' + p.proto).join(', ');
+  // ports in short form: consecutive ports of one protocol become a range (2015-2200/udp)
+  const portList = s => {
+    const ps = s.ports || [], out = [];
+    for (let i = 0; i < ps.length;) {
+      let j = i;
+      while (j + 1 < ps.length && ps[j + 1].proto === ps[i].proto && ps[j + 1].host === ps[j].host + 1) j++;
+      out.push((j > i ? ps[i].host + '-' + ps[j].host : ps[i].host) + '/' + ps[i].proto); i = j + 1;
+    }
+    return out.join(', ');
+  };
+  // explains a port list as typed: how many, router, firewall on a rented server
+  function portHint(spec) {
+    const en = window.I18N && I18N.lang === 'en';
+    const parts = String(spec || '').split(',').map(x => x.trim()).filter(Boolean), rules = [];
+    let n = 0;
+    for (const part of parts) {
+      const m = /^(\d+)(?:\s*-\s*(\d+))?(?:\s*\/\s*(tcp|udp))?$/i.exec(part);
+      if (!m) return { text: en ? `“${part}” is not a valid port. Example: 27015/udp, 27015/tcp or 2015-2200/udp` : `„${part}“ ist kein gültiger Port. Beispiel: 27015/udp, 27015/tcp oder 2015-2200/udp` };
+      const lo = +m[1], hi = m[2] ? +m[2] : lo, pr = (m[3] || 'udp').toLowerCase();
+      if (lo < 1 || hi > 65535 || hi < lo) return { text: en ? `“${part}” is not a valid range.` : `„${part}“ ist kein gültiger Bereich.` };
+      n += hi - lo + 1; rules.push({ lo, hi, pr });
+    }
+    if (!n) return { text: '' };
+    const ufw = rules.map(r => `ufw allow ${r.lo}${r.hi > r.lo ? ':' + r.hi : ''}/${r.pr}`).join(' && ');
+    const fwd = rules.map(r => `firewall-cmd --permanent --add-port=${r.lo}${r.hi > r.lo ? '-' + r.hi : ''}/${r.pr}`).join(' && ') + ' && firewall-cmd --reload';
+    let t = en ? `${n} port${n === 1 ? '' : 's'}.` : `${n} Port${n === 1 ? '' : 's'}.`;
+    if (n > 1000) return { text: t + (en ? ' At most 1000 ports per server.' : ' Höchstens 1000 Ports pro Server.') };
+    if (n > 20) t += en ? ' The panel does not open that many in the router automatically: add one forwarding for the whole range there.' : ' So viele öffnet das Panel nicht automatisch im Router: dort eine Freigabe für den ganzen Bereich anlegen.';
+    if (n >= 64) t += en ? ' The server uses the machine’s network directly (faster than single forwardings).' : ' Der Server nutzt das Netzwerk des Rechners direkt (schneller als einzelne Weiterleitungen).';
+    return { text: t + (en ? ' On a rented server with a firewall, open these ports (ufw or firewalld):' : ' Auf einem gemieteten Server mit Firewall diese Ports öffnen (ufw oder firewalld):'), cmds: ufw + '\n' + fwd };
+  }
+  document.addEventListener('input', e => {
+    if (e.target.matches && e.target.matches('[data-var="ports"]')) {
+      showPortHint(e.target);
+    }
+  });
+  const withPortHint = (box, t) => {
+    const el = t && t.custom && $('[data-var="ports"]', box);
+    if (el && !el.parentElement.querySelector('.port-hint')) el.insertAdjacentHTML('afterend', '<small class="port-hint" data-noi18n></small><pre class="port-cmd mono" data-noi18n hidden></pre>');
+    if (el) showPortHint(el);
+  };
+  function showPortHint(el) {
+    const h = portHint(el.value), box = el.parentElement;
+    if (!box.querySelector('.port-hint')) return;
+    box.querySelector('.port-hint').textContent = h.text;
+    const c = box.querySelector('.port-cmd'); c.textContent = h.cmds || ''; c.hidden = !h.cmds;
+  }
   const pad2 = n => String(n).padStart(2, '0');
   const hasPl = s => s.status === 'running' && s.players >= 0;
   // CPU: share of the cores a server may use; the tip says how many cores are busy
@@ -417,7 +463,7 @@
     if (MG.tab === 'settings' && GS.data && GS.status !== s.status && GS.data.files.some(f => !f.editable) && !document.activeElement.closest('#stForm')) loadSettings();
     set($('#svInfo'), `<h2>Details</h2><dl class="kv one">
         <div class="stack"><dt>Adresse für Spieler</dt><dd>${port ? esc(addr()) + ':' + port : '–'}${s.join_hint ? `<span class="small muted join-hint">${esc(s.join_hint)}</span>` : ''}${S.lanIP && port && S.lanIP !== addr() ? `<span class="small muted join-hint">Aus dem Heimnetz: ${esc(S.lanIP)}:${port}</span>` : ''}</dd></div>
-        <div><dt>Ports</dt><dd>${esc(portList(s)) || '–'}</dd></div>
+        <div><dt>Ports</dt><dd>${esc(portList(s)) || '–'}${s.manual_ports ? '<span class="small muted join-hint">Zu viele für die automatische Freigabe: im Router bzw. in der Firewall von Hand öffnen.</span>' : ''}${s.custom && can('operator') ? ' <button type="button" class="linkbtn small" data-edit-ports>ändern</button>' : ''}</dd></div>
         <div><dt>Arbeitsspeicher</dt><dd>${s.status === 'running' ? gb(s.mem_mb) + ' von ' : ''}${gb(s.memory_mb)} GB</dd></div>
         <div><dt>CPU</dt><dd>${s.status === 'running' ? Math.round(s.cpu) + ' %' + (s.cpu_limit ? `<br><span class="small muted">${esc(cpuTip(s))}</span>` : '') : '–'}</dd></div>
         <div><dt>Spieler</dt><dd>${hasPl(s) ? s.players + ' von ' + s.max_players : '–'}</dd></div>
@@ -1672,6 +1718,7 @@ rest_command:
     memRange($('#cMem'), $('#cMemV'), t.min_memory_mb, p && p.memory_mb ? p.memory_mb : t.memory_mb, node && node.host);
     nodeHint();
     $('#cVars').innerHTML = (t.vars || []).map(v => varField(v, p && p.vars && p.vars[v.key] != null && p.vars[v.key] !== '' ? String(p.vars[v.key]) : v.default, false)).join('');
+    withPortHint($('#cVars'), t);
   }
   $('#cTpl').addEventListener('change', fillCreate);
   $('#createForm').addEventListener('submit', async e => {
@@ -1745,7 +1792,12 @@ rest_command:
     $('#eName').value = s.name;
     const nd = s.node && (S.nodes || []).find(n => n.id === s.node);
     memRange($('#eMem'), $('#eMemV'), t ? t.min_memory_mb : 512, s.memory_mb, nd && nd.host);
-    $('#eVars').innerHTML = t ? (t.vars || []).map(v => varField(v, s.vars[v.key] != null ? s.vars[v.key] : v.default, true)).join('') : '';
+    $('#eVars').innerHTML = t ? (t.vars || []).map(v => varField(v, v.key === 'ports' && t.custom ? portList(s) : s.vars[v.key] != null ? s.vars[v.key] : v.default, true)).join('') : '';
+    if (t && t.custom) { // own server: only the ports here, everything else under Settings
+      $$('#eVars [data-var]').forEach(el => { if (el.dataset.var !== 'ports') el.closest('label').hidden = true; });
+      $('#eVars').hidden = false;
+    } else $('#eVars').hidden = true;
+    withPortHint($('#eVars'), t);
     $('#eUpdWrap').hidden = !t || t.kind !== 'steam'; $('#eUpd').checked = !!s.update_on_start;
     showErr($('#eErr'));
     $('#dlgEdit').showModal();
@@ -1755,6 +1807,8 @@ rest_command:
     const s = byId(editId); if (!s) return;
     const body = { name: $('#eName').value, memory_mb: +$('#eMem').value, vars: collectVars($('#eVars'), true) };
     if (!$('#eUpdWrap').hidden) body.update_on_start = $('#eUpd').checked;
+    const t = S.tplById[s.template];
+    if (t && t.custom && body.vars.ports != null) { body.ports = body.vars.ports; delete body.vars.ports; }
     try { await api('PATCH', '/api/servers/' + editId, body); $('#dlgEdit').close(); toast('Gespeichert. Der Container wird neu angelegt.', 'ok'); await loadServers(); }
     catch (err) { showErr($('#eErr'), err.message); }
   });
@@ -2436,7 +2490,10 @@ rest_command:
   /* ---------------- Erreichbarkeit von außen ---------------- */
   const RC = { id: null, busy: false };
   const rcIcon = { ok: '✓', warn: '!', fail: '✕', skip: '–' };
-  $('#svInfo').addEventListener('click', e => { if (e.target.closest('[data-reach]')) checkReach(R.id); if (e.target.closest('[data-diag]')) openDiag(R.id); });
+  $('#svInfo').addEventListener('click', e => {
+    if (e.target.closest('[data-reach]')) checkReach(R.id); if (e.target.closest('[data-diag]')) openDiag(R.id);
+    if (e.target.closest('[data-edit-ports]')) { const s = byId(R.id); if (s) { openEdit(s); const el = $('#eVars [data-var="ports"]'); if (el) setTimeout(() => el.focus(), 50); } }
+  });
   $('#rcAgain').onclick = () => checkReach(RC.id);
   async function checkReach(id) {
     if (!id || RC.busy) return;

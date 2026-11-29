@@ -265,5 +265,8 @@
   "Bits": "Bits",
   "Super Chat": "Super chat",
   "Chat-Befehl": "Chat command",
-  "Antwort der KI anzeigen": "Show the AI's answer"
+  "Antwort der KI anzeigen": "Show the AI's answer",
+  "Zu viele für die automatische Freigabe: im Router bzw. in der Firewall von Hand öffnen.": "Too many for automatic forwarding: open them by hand in the router or firewall.",
+  "Kommagetrennt, Bereiche mit Bindestrich, z. B. 27015/udp, 27015/tcp, 2015-2200/udp. Lässt sich später unter Bearbeiten ändern.": "Comma-separated, ranges with a hyphen, e.g. 27015/udp, 27015/tcp, 2015-2200/udp. Can be changed later under Edit.",
+  "ändern": "change"
 }

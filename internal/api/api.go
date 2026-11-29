@@ -24,6 +24,7 @@ import (
 	"github.com/derface/Gameserver-controlPanel/internal/manager"
 	"github.com/derface/Gameserver-controlPanel/internal/nodes"
 	"github.com/derface/Gameserver-controlPanel/internal/store"
+	"github.com/derface/Gameserver-controlPanel/internal/templates"
 )
 
 type API struct {
@@ -345,6 +346,7 @@ func (a *API) update(w http.ResponseWriter, r *http.Request) {
 		MemoryMB *int              `json:"memory_mb"`
 		Vars     map[string]string `json:"vars"`
 		Update   *bool             `json:"update_on_start"`
+		Ports    *string           `json:"ports"`
 	}
 	if err := decode(r, &req); err != nil {
 		fail(w, 400, err)
@@ -359,6 +361,10 @@ func (a *API) update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		fail(w, 400, errors.New("Vorlage fehlt"))
 		return
+	}
+	if tpl.Custom && req.Ports == nil && req.Vars != nil && req.Vars["ports"] != "" {
+		p := req.Vars["ports"] // older pages send the ports as a setting
+		req.Ports = &p
 	}
 	needRecreate := false
 	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
@@ -395,8 +401,24 @@ func (a *API) update(w http.ResponseWriter, r *http.Request) {
 		sv.Vars = vars
 		needRecreate = true
 	}
+	if req.Ports != nil {
+		ports, spec, err := a.Mgr.SetPorts(id, *req.Ports)
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		if spec != templates.FormatPorts(storePorts(sv.Ports)) || len(ports) != len(sv.Ports) {
+			sv.Ports = ports
+			if sv.Vars == nil {
+				sv.Vars = map[string]string{}
+			}
+			sv.Vars["ports"] = spec
+			needRecreate = true
+			Note(r, "Ports: "+spec)
+		}
+	}
 	if err := a.Store.ModifyServer(id, func(cur *store.Server) error {
-		cur.Name, cur.MemoryMB, cur.UpdateOnRun, cur.Vars = sv.Name, sv.MemoryMB, sv.UpdateOnRun, sv.Vars
+		cur.Name, cur.MemoryMB, cur.UpdateOnRun, cur.Vars, cur.Ports = sv.Name, sv.MemoryMB, sv.UpdateOnRun, sv.Vars, sv.Ports
 		return nil
 	}); err != nil {
 		fail(w, 500, err)
@@ -802,3 +824,11 @@ var (
 	errNotFound = errors.New("Nicht gefunden")
 	errTooLong  = errors.New("Text zu lang")
 )
+
+func storePorts(ps []store.PortMap) []templates.Port {
+	out := make([]templates.Port, len(ps))
+	for i, p := range ps {
+		out[i] = templates.Port{Port: p.Host, Proto: p.Proto}
+	}
+	return out
+}

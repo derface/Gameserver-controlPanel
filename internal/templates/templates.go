@@ -256,16 +256,16 @@ type Template struct {
 	Notes       string            `json:"notes,omitempty"`
 	// TestSkip: the self-test cannot check this game (e.g. it needs keys
 	// from the game's own hosting portal) and skips it with this reason.
-	TestSkip string `json:"test_skip,omitempty"`
-	Custom      bool              `json:"custom,omitempty"`    // user supplies app id, start and ports
-	Query       *Query            `json:"query,omitempty"`     // how to read the player count
-	Packages    []string          `json:"packages,omitempty"`  // extra Debian packages (steam)
-	Runtime     string            `json:"runtime,omitempty"`   // "" or "wine"
-	Platform    string            `json:"platform,omitempty"`  // "windows" downloads Windows binaries
-	DataPath    string            `json:"data_path,omitempty"` // mount point for image servers (default /data)
-	DataUID     int               `json:"data_uid,omitempty"`  // owner of the server folder (default 1000)
-	Cmd         []string          `json:"cmd,omitempty"`       // arguments for image servers
-	LogFile     string            `json:"log_file,omitempty"`  // steam: game writes here instead of stdout
+	TestSkip string   `json:"test_skip,omitempty"`
+	Custom   bool     `json:"custom,omitempty"`    // user supplies app id, start and ports
+	Query    *Query   `json:"query,omitempty"`     // how to read the player count
+	Packages []string `json:"packages,omitempty"`  // extra Debian packages (steam)
+	Runtime  string   `json:"runtime,omitempty"`   // "" or "wine"
+	Platform string   `json:"platform,omitempty"`  // "windows" downloads Windows binaries
+	DataPath string   `json:"data_path,omitempty"` // mount point for image servers (default /data)
+	DataUID  int      `json:"data_uid,omitempty"`  // owner of the server folder (default 1000)
+	Cmd      []string `json:"cmd,omitempty"`       // arguments for image servers
+	LogFile  string   `json:"log_file,omitempty"`  // steam: game writes here instead of stdout
 	// Console lines (regex) that look like errors but are known to be
 	// harmless for this game; the diagnosis tells the AI so.
 	HarmlessLog []string `json:"harmless_log,omitempty"`
@@ -490,6 +490,9 @@ func (t Template) render(s string, vars map[string]string, ports []int, depth in
 		if key == "port" && len(ports) > 0 {
 			return strconv.Itoa(ports[0])
 		}
+		if key == "port_last" && len(ports) > 0 {
+			return strconv.Itoa(ports[len(ports)-1])
+		}
 		if strings.HasPrefix(key, "port_") {
 			if n, err := strconv.Atoi(strings.TrimPrefix(key, "port_")); err == nil && n >= 1 && n <= len(ports) {
 				return strconv.Itoa(ports[n-1])
@@ -520,28 +523,68 @@ func (t Template) render(s string, vars map[string]string, ports []int, depth in
 }
 
 // ParsePorts parses "27015/udp, 27015/tcp" for custom templates.
+// MaxPorts limits how many ports one server may use (ranges included).
+const MaxPorts = 1000
+
+// ParsePorts reads a port list like "27015/udp, 27015/tcp, 2015-2200/udp".
+// Ports without protocol are UDP; a range a-b stands for every port in it.
 func ParsePorts(s string) ([]Port, error) {
 	var out []Port
+	seen := map[string]bool{}
 	for _, part := range strings.Split(s, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
 		}
 		num, proto, _ := strings.Cut(part, "/")
+		proto = strings.ToLower(strings.TrimSpace(proto))
 		if proto == "" {
 			proto = "udp"
 		}
-		proto = strings.ToLower(proto)
-		n, err := strconv.Atoi(num)
-		if err != nil || n < 1 || n > 65535 || (proto != "tcp" && proto != "udp") {
-			return nil, fmt.Errorf("Port „%s“ ist ungültig. Beispiel: 27015/udp, 27015/tcp", part)
+		a, b, isRange := strings.Cut(strings.TrimSpace(num), "-")
+		lo, err1 := strconv.Atoi(strings.TrimSpace(a))
+		hi, err2 := lo, error(nil)
+		if isRange {
+			hi, err2 = strconv.Atoi(strings.TrimSpace(b))
 		}
-		out = append(out, Port{Port: n, Proto: proto})
+		if err1 != nil || err2 != nil || lo < 1 || hi > 65535 || hi < lo || (proto != "tcp" && proto != "udp") {
+			return nil, fmt.Errorf("Port „%s“ ist ungültig. Beispiel: 27015/udp, 27015/tcp oder 2015-2200/udp", part)
+		}
+		for n := lo; n <= hi; n++ {
+			k := fmt.Sprintf("%d/%s", n, proto)
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			out = append(out, Port{Port: n, Proto: proto})
+			if len(out) > MaxPorts {
+				return nil, fmt.Errorf("Zu viele Ports: höchstens %d pro Server", MaxPorts)
+			}
+		}
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("mindestens ein Port ist nötig")
 	}
 	return out, nil
+}
+
+// FormatPorts writes ports back in the short form ParsePorts reads:
+// consecutive ports of the same protocol become a range.
+func FormatPorts(ps []Port) string {
+	var parts []string
+	for i := 0; i < len(ps); {
+		j := i
+		for j+1 < len(ps) && ps[j+1].Proto == ps[i].Proto && ps[j+1].Port == ps[j].Port+1 {
+			j++
+		}
+		if j > i {
+			parts = append(parts, fmt.Sprintf("%d-%d/%s", ps[i].Port, ps[j].Port, ps[i].Proto))
+		} else {
+			parts = append(parts, fmt.Sprintf("%d/%s", ps[i].Port, ps[i].Proto))
+		}
+		i = j + 1
+	}
+	return strings.Join(parts, ", ")
 }
 
 // ValueKind tells how a missing value is created in a JSON file:

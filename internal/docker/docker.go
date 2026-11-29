@@ -224,6 +224,7 @@ type HostConfig struct {
 	RestartPolicy RestartPolicy            `json:"RestartPolicy"`
 	Init          bool                     `json:"Init,omitempty"`
 	LogConfig     *LogConfig               `json:"LogConfig,omitempty"`
+	NetworkMode   string                   `json:"NetworkMode,omitempty"`
 }
 
 // LogConfig limits how much console output Docker keeps on disk.

@@ -113,7 +113,9 @@ type Info struct {
 	GameName     string       `json:"game_name,omitempty"` // name in the game's server list
 	Notes        string       `json:"notes,omitempty"`
 	DataDir      string       `json:"data_dir"`
-	Router       []RouterPort `json:"router,omitempty"` // automatic port forwarding
+	Router       []RouterPort `json:"router,omitempty"`       // automatic port forwarding
+	Custom       bool         `json:"custom,omitempty"`       // own server: ports can be changed
+	ManualPorts  bool         `json:"manual_ports,omitempty"` // too many ports for UPnP
 }
 
 func New(st *store.Store, dk *docker.Client, tpls *templates.Set, dataDir string) *Manager {
@@ -337,6 +339,68 @@ func portFree(port int, proto string) bool {
 	return true
 }
 
+// HostNetPorts: from this many ports on, a Steam server uses the machine's
+// network directly instead of one Docker port binding per port.
+const HostNetPorts = 64
+
+// RouterMaxPorts: servers with more ports are not opened via UPnP; a single
+// range forwarding by hand is the better way there.
+const RouterMaxPorts = 20
+
+func hostNetwork(sv store.Server, tpl templates.Template) bool {
+	if tpl.Kind != "steam" || len(sv.Ports) < HostNetPorts {
+		return false
+	}
+	for _, p := range sv.Ports {
+		if p.Host != p.Container {
+			return false
+		}
+	}
+	return true
+}
+
+// SetPorts checks new ports for a custom server and returns them. The ports
+// are used exactly as given; ports of other servers and ports some other
+// program on this machine holds are refused.
+func (m *Manager) SetPorts(id, spec string) ([]store.PortMap, string, error) {
+	sv, tpl, err := m.get(id)
+	if err != nil {
+		return nil, "", err
+	}
+	if !tpl.Custom {
+		return nil, "", errors.New("Die Ports lassen sich nur bei eigenen Servern ändern; Spielvorlagen legen sie selbst fest")
+	}
+	tports, err := templates.ParsePorts(spec)
+	if err != nil {
+		return nil, "", err
+	}
+	owner := map[string]string{}
+	for _, o := range m.st.Servers() {
+		if o.ID == id {
+			continue
+		}
+		for _, p := range o.Ports {
+			owner[fmt.Sprintf("%d/%s", p.Host, p.Proto)] = o.Name
+		}
+	}
+	mine := map[string]bool{}
+	for _, p := range sv.Ports {
+		mine[fmt.Sprintf("%d/%s", p.Host, p.Proto)] = true
+	}
+	out := make([]store.PortMap, 0, len(tports))
+	for _, p := range tports {
+		k := fmt.Sprintf("%d/%s", p.Port, p.Proto)
+		if name, ok := owner[k]; ok {
+			return nil, "", fmt.Errorf("Port %s gehört schon dem Server „%s“", k, name)
+		}
+		if !mine[k] && !portFree(p.Port, p.Proto) {
+			return nil, "", fmt.Errorf("Port %s ist auf diesem Rechner schon von einem anderen Programm belegt", k)
+		}
+		out = append(out, store.PortMap{Host: p.Port, Container: p.Port, Proto: p.Proto})
+	}
+	return out, templates.FormatPorts(tports), nil
+}
+
 func (m *Manager) allocatePorts(tpl templates.Template, tports []templates.Port) ([]store.PortMap, error) {
 	used := map[string]bool{}
 	for _, s := range m.st.Servers() {
@@ -354,7 +418,7 @@ func (m *Manager) allocatePorts(tpl templates.Template, tports []templates.Port)
 		step = hi - lo + 1
 	}
 	tries := 50
-	if tpl.FixedPorts {
+	if tpl.FixedPorts || tpl.Custom { // own servers get exactly the ports typed in
 		tries = 1
 	}
 	for k := 0; k < tries; k++ {
@@ -380,6 +444,9 @@ func (m *Manager) allocatePorts(tpl templates.Template, tports []templates.Port)
 			out = append(out, store.PortMap{Name: p.Name, Host: hp, Container: cp, Proto: p.Proto})
 		}
 		return out, nil
+	}
+	if tpl.Custom {
+		return nil, errors.New("Mindestens einer der Ports ist schon belegt (anderer Server oder anderes Programm). Bitte andere Ports eintragen")
 	}
 	if tpl.FixedPorts {
 		return nil, fmt.Errorf("Die Ports von %s sind belegt. Dieses Spiel kann nur einmal pro Rechner laufen", tpl.Name)
@@ -470,7 +537,17 @@ func (m *Manager) containerConfig(sv store.Server, tpl templates.Template) docke
 	if sv.CPUs > 0 {
 		cfg.HostConfig.NanoCPUs = int64(sv.CPUs * 1e9)
 	}
+	if hostNetwork(sv, tpl) {
+		// many ports: Docker would start one helper process per port, so the
+		// server shares the machine's network instead (ports stay the same)
+		cfg.HostConfig.NetworkMode = "host"
+		cfg.HostConfig.PortBindings = nil
+		cfg.ExposedPorts = nil
+	}
 	for _, p := range sv.Ports {
+		if cfg.HostConfig.NetworkMode == "host" {
+			break
+		}
 		key := fmt.Sprintf("%d/%s", p.Container, p.Proto)
 		cfg.ExposedPorts[key] = struct{}{}
 		cfg.HostConfig.PortBindings[key] = append(cfg.HostConfig.PortBindings[key], docker.PortBinding{HostPort: strconv.Itoa(p.Host)})
@@ -1025,7 +1102,7 @@ func (m *Manager) Run(ctx context.Context) {
 
 func (m *Manager) Info(sv store.Server) Info {
 	tpl, _ := m.tpls.Get(sv.Template)
-	in := Info{Players: -1, Server: sv, TemplateName: tpl.Name, Category: tpl.Category, Console: tpl.Console, Notes: tpl.Notes, DataDir: m.ServerDir(sv.ID), Router: m.routerPorts(sv.ID)}
+	in := Info{Players: -1, Server: sv, TemplateName: tpl.Name, Category: tpl.Category, Console: tpl.Console, Notes: tpl.Notes, DataDir: m.ServerDir(sv.ID), Router: m.routerPorts(sv.ID), Custom: tpl.Custom, ManualPorts: len(sv.Ports) > RouterMaxPorts}
 	if a, _, h := m.joinFor(sv, tpl, "x"); a != "" {
 		in.JoinPort, _ = strconv.Atoi(a[strings.LastIndex(a, ":")+1:])
 		in.JoinHint = h

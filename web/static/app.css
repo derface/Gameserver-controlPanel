@@ -1027,3 +1027,6 @@ body:not([data-role="admin"]) .set-layout{grid-template-columns:minmax(0,1fr)}
 .st-feed li > span:last-child{text-align:right;max-width:45%}
 #tvRewards{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}
 #tvPreset{margin-top:6px;max-width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:var(--r-sm);padding:4px 8px}
+.port-hint{display:block;margin-top:4px;line-height:1.45}
+.port-hint:empty{display:none}
+.port-cmd{white-space:pre-wrap;word-break:break-all;margin:6px 0 2px;padding:8px 10px;font-size:11.5px;line-height:1.5;background:var(--panel-2);border-radius:8px;user-select:all}

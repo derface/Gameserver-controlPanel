@@ -223,10 +223,16 @@ func (m *Manager) CheckReach(ctx context.Context, id string) (ReachReport, error
 	var mu sync.Mutex
 	var jobs []func()
 	usedCheckHost, usedMcSrv := false, false
+	if len(sv.Ports) > RouterMaxPorts {
+		step("Port-Bereich", "warn", fmt.Sprintf("Der Server nutzt %d Ports (%s). Geprüft werden nur die ersten %d. Das Panel öffnet so viele Ports nicht automatisch: im Router eine Freigabe für den ganzen Bereich anlegen, auf einem gemieteten Server die Firewall öffnen.", len(sv.Ports), sv.Vars["ports"], RouterMaxPorts))
+	}
 	for _, p := range sv.Ports {
 		k := portKey{p.Host, strings.ToUpper(p.Proto)}
 		if seen[k] {
 			continue
+		}
+		if len(seen) >= RouterMaxPorts {
+			break
 		}
 		seen[k] = true
 		rp := ReachPort{Port: p.Host, Proto: k.Proto, Name: p.Name, Router: "skip", Outside: "skip"}

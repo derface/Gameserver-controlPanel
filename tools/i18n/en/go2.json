@@ -187,7 +187,7 @@
 "Port %s ist nicht frei (%v). Let's Encrypt kann dann nur über Port 443 prüfen.": "Port %s is not free (%v). Let's Encrypt can then only check through port 443.",
 "Port ist im Router an %s vergeben": "The port is assigned to %s in the router",
 "Port ist im Router schon freigegeben, wohl von Hand. Lösch die alte Freigabe in der Fritzbox, dann übernimmt das Panel.": "The port is already forwarded in the router, probably by hand. Delete the old forward in the FritzBox, then the panel takes over.",
-"Port „%s“ ist ungültig. Beispiel: 27015/udp, 27015/tcp": "Port “%s” is invalid. Example: 27015/udp, 27015/tcp",
+"Port „%s“ ist ungültig. Beispiel: 27015/udp, 27015/tcp oder 2015-2200/udp": "Port “%s” is invalid. Example: 27015/udp, 27015/tcp or 2015-2200/udp",
 "Portfreigabe des Servers geändert": "Server's port forwarding changed",
 "Ports nicht öffnen": "Do not open ports",
 "Ports öffnen": "Open ports",

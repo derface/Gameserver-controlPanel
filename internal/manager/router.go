@@ -132,6 +132,9 @@ func (m *Manager) SyncRouter(ctx context.Context) RouterState {
 	want := map[portKey]store.Server{}
 	if enabled {
 		for _, sv := range m.st.Servers() {
+			if len(sv.Ports) > RouterMaxPorts {
+				continue // a range: one forwarding by hand, not hundreds via UPnP
+			}
 			if sv.NoRouter || sv.CreatedBy == testCreator || !m.containerRunning(sv.ID) || (sv.InMaintenance(time.Now()) && sv.Maintenance.ClosePorts) {
 				continue
 			}

@@ -73,5 +73,12 @@
   "YouTube: Tageskontingent der API aufgebraucht, morgen geht es weiter": "YouTube: daily API quota used up, it continues tomorrow",
   "Twitch nicht erreichbar (%v)": "Twitch not reachable (%v)",
   "YouTube nicht erreichbar (%v)": "YouTube not reachable (%v)",
-  "Die Antwort der KI war unlesbar, auch nach einem zweiten Versuch. Bitte anders formulieren, z. B. mit dem Servernamen": "The AI's answer could not be read, even after a second attempt. Please rephrase, e.g. with the server name"
+  "Die Antwort der KI war unlesbar, auch nach einem zweiten Versuch. Bitte anders formulieren, z. B. mit dem Servernamen": "The AI's answer could not be read, even after a second attempt. Please rephrase, e.g. with the server name",
+  "Zu viele Ports: höchstens %d pro Server": "Too many ports: at most %d per server",
+  "Die Ports lassen sich nur bei eigenen Servern ändern; Spielvorlagen legen sie selbst fest": "Ports can only be changed for custom servers; game templates set their own",
+  "Port %s gehört schon dem Server „%s“": "Port %s already belongs to the server “%s”",
+  "Port %s ist auf diesem Rechner schon von einem anderen Programm belegt": "Port %s is already used by another program on this machine",
+  "Port-Bereich": "Port range",
+  "Der Server nutzt %d Ports (%s). Geprüft werden nur die ersten %d. Das Panel öffnet so viele Ports nicht automatisch: im Router eine Freigabe für den ganzen Bereich anlegen, auf einem gemieteten Server die Firewall öffnen.": "The server uses %d ports (%s). Only the first %d are checked. The panel does not open that many ports automatically: add one forwarding for the whole range in the router, or open the firewall on a rented server.",
+  "Mindestens einer der Ports ist schon belegt (anderer Server oder anderes Programm). Bitte andere Ports eintragen": "At least one of the ports is already in use (another server or program). Please enter other ports"
 }

@@ -2,6 +2,14 @@
 
 Alle Versionen von Bytewise Panel, neueste zuerst. Ausführlich beschrieben sind die Funktionen im [Handbuch](docs/handbuch.md).
 
+## v1.6.0 – 2026-11-29
+
+- **Ports eigener Server nachträglich ändern**: Bei „Eigenes Steam-Spiel“ unter Server → Bearbeiten (oder „ändern“ neben den Ports in den Details). Das Panel prüft, ob die Ports frei sind, und legt den Container beim Speichern mit den neuen Ports neu an; Spielstände bleiben. / Change the ports of custom servers.
+- **Port-Bereiche**: `2015-2200/udp`, gemischt mit Einzelports (`27015/tcp, 2015-2200/udp`), höchstens 1000 Ports pro Server. Im Startbefehl gibt es `{{port_last}}` zusätzlich zu `{{port}}` und `{{port_2}}` … / Port ranges.
+- Ab 64 Ports nutzt der Server das Netzwerk des Rechners direkt statt einer Docker-Weiterleitung pro Port. Ab 21 Ports öffnet das Panel nichts per UPnP; die Erreichbarkeitsprüfung testet dann nur die ersten 20 Ports.
+- **Gemietete Server**: Beim Eintragen zeigt das Panel die passenden Firewall-Befehle für ufw und firewalld.
+- Eigene Server bekommen genau die eingetragenen Ports; sind sie belegt, sagt das Panel das, statt still auf andere Ports auszuweichen.
+
 ## v1.5.1 – 2026-11-23
 
 - **Spielekatalog nach Selbsttest vom 23.11.**: 32 weitere Spiele haben bestanden und sind jetzt „Beta“ (u. a. Icarus, Conan Exiles, Empyrion, Nightingale, The Forest, Arma 3, Dota 2, CS2, Garry's Mod). Nuclear Dawn läuft wieder, Barotrauma ist zurück als „experimentell“. Sieben Spiele, die zum zweiten Mal abgestürzt sind (ANEURISM IV, Arma Reforger, Assetto Corsa, ACC, Astroneer, Blackwake, Blade Symphony), sind ausgeblendet. / Catalogue updated from the self-test.
